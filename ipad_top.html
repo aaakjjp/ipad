@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>e-asahi 岡谷南店</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Hiragino Sans','Meiryo',sans-serif;background:#1a1a2e;color:#e0e0e0;min-height:100vh;display:flex;flex-direction:column}
+
+/* ヘッダー */
+header{background:linear-gradient(135deg,#16213e,#0f3460);border-bottom:3px solid #e94560;padding:20px 24px;text-align:center}
+header h1{font-size:20px;font-weight:bold;color:#f5f5f5;letter-spacing:3px}
+header .sub{font-size:12px;color:#7a9aba;margin-top:4px;letter-spacing:1px}
+
+/* メインコンテンツ */
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;gap:16px}
+
+/* ボタン */
+.btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  width:min(340px,100%);padding:28px 20px;
+  background:#16213e;border:2px solid #0f3460;border-radius:16px;
+  text-decoration:none;color:inherit;cursor:pointer;font-family:inherit;
+  transition:border-color .25s,transform .2s,box-shadow .25s;
+  -webkit-touch-callout:none
+}
+.btn:active{transform:scale(0.97)}
+.btn .icon{font-size:40px;line-height:1}
+.btn .title{font-size:18px;font-weight:bold;color:#f0f0f0;letter-spacing:1px}
+.btn .desc{font-size:12px;color:#7a9aba;text-align:center;line-height:1.6}
+.btn.locked{border-color:#5a3000}
+.btn.locked:active{border-color:#f0a030;box-shadow:0 10px 32px rgba(240,160,48,.3)}
+
+footer{text-align:center;padding:16px;font-size:11px;color:#3a5a7a;border-top:1px solid #0f3460}
+
+/* ── 認証モーダル ── */
+.overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);
+  z-index:1000;align-items:center;justify-content:center
+}
+.overlay.show{display:flex}
+.modal{
+  background:#16213e;border:1px solid #2a4a7f;border-radius:16px;
+  padding:28px 24px;width:min(360px,92vw);
+}
+.modal h2{font-size:16px;color:#a0c4ff;margin-bottom:20px;text-align:center;letter-spacing:1px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;color:#7a9aba;margin-bottom:5px;font-weight:bold;letter-spacing:1px}
+.field input{
+  width:100%;background:#0d1b2a;border:1px solid #2a4a7f;border-radius:8px;
+  color:#e0e0e0;padding:12px 14px;font-size:15px;font-family:inherit;outline:none;
+  -webkit-appearance:none
+}
+.field input:focus{border-color:#4db8ff}
+.err{color:#ff9a9a;font-size:12px;margin-top:8px;text-align:center;min-height:18px}
+.btn-row{display:flex;gap:10px;margin-top:18px}
+.ok-btn{
+  flex:1;padding:13px;background:#e94560;color:#fff;border:none;border-radius:10px;
+  font-size:15px;font-weight:bold;font-family:inherit;cursor:pointer
+}
+.ok-btn:active{opacity:.85}
+.cancel-btn{
+  padding:13px 18px;background:#0f3460;color:#a0c4ff;border:1px solid #2a4a7f;
+  border-radius:10px;font-size:14px;font-family:inherit;cursor:pointer
+}
+.cancel-btn:active{opacity:.85}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>店長ダッシュボード</h1>
+  <div class="sub">e-asahi 岡谷南店</div>
+</header>
+
+<main>
+  <button class="btn locked" onclick="openAuth()">
+    <div class="icon">🔒</div>
+    <div class="title">鍵付きフォルダ</div>
+    <div class="desc">ID・パスワードが必要です</div>
+  </button>
+</main>
+
+<footer>© e-asahi 岡谷南店 — 店長ツール</footer>
+
+<!-- 認証モーダル -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>🔐 認証が必要です</h2>
+    <div class="field">
+      <label>ID</label>
+      <input type="text" id="inp-id" placeholder="ID を入力" autocomplete="off" autocapitalize="none">
+    </div>
+    <div class="field">
+      <label>パスワード</label>
+      <input type="password" id="inp-pw" placeholder="パスワードを入力" autocomplete="off">
+    </div>
+    <div class="err" id="err-msg"></div>
+    <div class="btn-row">
+      <button class="cancel-btn" onclick="closeAuth()">キャンセル</button>
+      <button class="ok-btn" onclick="doAuth()">開く</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── 純粋JS版 SHA-256（crypto.subtle 不要・HTTPS不要）──────
+function sha256(str) {
+  function rightRotate(v,a){return(v>>>a)|(v<<(32-a));}
+  var m=unescape(encodeURIComponent(str)),i,j,r=[],h=[],k=[],w=[];
+  var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  for(i=0;i<64;i++){k[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296);}
+  var primes=[2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89,97];
+  var fr=function(n){var r=Math.floor(Math.pow(n,1/3)*4294967296);return r>>>0;};
+  // 標準ライブラリを使う（より信頼性が高い）
+  try {
+    // TextEncoder + crypto.subtle が使える環境ならそれを使う（同期版エミュレート）
+  } catch(e){}
+
+  // シンプルなSHA-256（標準実装）
+  function S(n,x){return ((x>>>n)|(x<<(32-n)))>>>0;}
+  function R(n,x){return (x>>>n)>>>0;}
+  function Ch(x,y,z){return ((x&y)^(~x&z))>>>0;}
+  function Maj(x,y,z){return ((x&y)^(x&z)^(y&z))>>>0;}
+  function Sig0(x){return (S(2,x)^S(13,x)^S(22,x))>>>0;}
+  function Sig1(x){return (S(6,x)^S(11,x)^S(25,x))>>>0;}
+  function sig0(x){return (S(7,x)^S(18,x)^R(3,x))>>>0;}
+  function sig1(x){return (S(17,x)^S(19,x)^R(10,x))>>>0;}
+  var K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+         0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+         0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+         0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+         0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+         0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+         0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+         0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  var HASH=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  // メッセージをバイト配列に
+  var msg=[];
+  for(var ci=0;ci<str.length;ci++){
+    var c=str.charCodeAt(ci);
+    if(c<128){msg.push(c);}
+    else if(c<2048){msg.push(192|(c>>6));msg.push(128|(c&63));}
+    else{msg.push(224|(c>>12));msg.push(128|((c>>6)&63));msg.push(128|(c&63));}
+  }
+  msg.push(0x80);
+  while(msg.length%64!==56)msg.push(0);
+  var len=str.length*8;
+  msg.push(0,0,0,0);
+  msg.push((len>>>24)&0xff,(len>>>16)&0xff,(len>>>8)&0xff,len&0xff);
+  for(var bi=0;bi<msg.length;bi+=64){
+    var W=[];
+    for(var wi=0;wi<16;wi++)W[wi]=(msg[bi+wi*4]<<24)|(msg[bi+wi*4+1]<<16)|(msg[bi+wi*4+2]<<8)|msg[bi+wi*4+3];
+    for(var wi=16;wi<64;wi++)W[wi]=(((sig1(W[wi-2])+W[wi-7])>>>0)+((sig0(W[wi-15])+W[wi-16])>>>0))>>>0;
+    var a=HASH[0],b=HASH[1],c=HASH[2],d=HASH[3],e=HASH[4],f=HASH[5],g=HASH[6],h2=HASH[7];
+    for(var ri=0;ri<64;ri++){
+      var t1=(((h2+Sig1(e))>>>0)+((Ch(e,f,g)+K[ri])>>>0))>>>0;t1=(t1+W[ri])>>>0;
+      var t2=(Sig0(a)+Maj(a,b,c))>>>0;
+      h2=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+    }
+    HASH[0]=(HASH[0]+a)>>>0;HASH[1]=(HASH[1]+b)>>>0;HASH[2]=(HASH[2]+c)>>>0;HASH[3]=(HASH[3]+d)>>>0;
+    HASH[4]=(HASH[4]+e)>>>0;HASH[5]=(HASH[5]+f)>>>0;HASH[6]=(HASH[6]+g)>>>0;HASH[7]=(HASH[7]+h2)>>>0;
+  }
+  return HASH.map(function(n){return ('00000000'+n.toString(16)).slice(-8);}).join('');
+}
+
+// ── 認証設定 ──────────────────────────────────────────────
+const AUTH_HASH = 'ac49fa66deca59de93c4ed4b7750bdd80638ace449fa5774969222893b627356';
+const UNLOCK_MINUTES = 60;
+
+function getStorage(k) { try { return localStorage.getItem(k); } catch(e){ return null; } }
+function setStorage(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+
+function openAuth() {
+  try {
+    var exp = getStorage('ipad_unlock_exp');
+    if (exp && Date.now() < parseInt(exp)) { openFolder(); return; }
+  } catch(e){}
+  document.getElementById('inp-id').value = '';
+  document.getElementById('inp-pw').value = '';
+  document.getElementById('err-msg').textContent = '';
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeAuth() {
+  document.getElementById('overlay').classList.remove('show');
+}
+
+function doAuth() {
+  var id = document.getElementById('inp-id').value.trim();
+  var pw = document.getElementById('inp-pw').value;
+  var errEl = document.getElementById('err-msg');
+  errEl.textContent = '';
+  if (!id || !pw) { errEl.textContent = 'IDとパスワードを入力してください'; return; }
+  var hash = sha256(id + ':' + pw);
+  if (hash === AUTH_HASH) {
+    setStorage('ipad_unlock_exp', String(Date.now() + UNLOCK_MINUTES * 60 * 1000));
+    closeAuth();
+    openFolder();
+  } else {
+    errEl.textContent = 'IDまたはパスワードが違います';
+    document.getElementById('inp-pw').value = '';
+  }
+}
+
+function openFolder() {
+  window.location.href = 'ipad_locked/index.html';
+}
+
+// イベントリスナー（onclickより確実）
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelector('.btn.locked').addEventListener('click', openAuth);
+  document.querySelector('.ok-btn').addEventListener('click', doAuth);
+  document.querySelector('.cancel-btn').addEventListener('click', closeAuth);
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && document.getElementById('overlay').classList.contains('show')) doAuth();
+});
+</script>
+</body>
+</html>
